@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VORA - AI Recipe App</title>
+  
+  <!-- Tailwind CSS (디자인) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- FontAwesome (아이콘) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- React & ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel (브라우저에서 React 코드 실행) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    @keyframes scan {
+      0% { top: 0; }
+      50% { top: 100%; }
+      100% { top: 0; }
+    }
+  </style>
+</head>
+<body class="bg-black">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    function App() {
+      // 상태 관리
+      const [view, setView] = useState('home'); 
+      const [scansToday, setScansToday] = useState(0);
+      const [scansThisMonth, setScansThisMonth] = useState(0);
+      const [isPremium, setIsPremium] = useState(false);
+      const [selectedRecipeId, setSelectedRecipeId] = useState(null);
+      
+      // 언어 선택 상태 관리 (ko, en, zh, ja, vi, th)
+      const [language, setLanguage] = useState('ko');
+      const [showLangMenu, setShowLangMenu] = useState(false);
+
+      // 무료 제공 한도 설정
+      const MAX_DAILY_SCANS = 3;
+      const MAX_MONTHLY_SCANS = 10;
+
+      // 번역 딕셔너리
+      const i18n = {
+        ko: {
+          heroTitle: "냉장고를", heroDesc: "사진 한 장으로 떠나는 5개국 미식 여행", scanBtn: "냉장고 스캔하기",
+          freeScans: "내 무료 스캔 횟수", unlimited: "무제한 스캔하기", todayLeft: "오늘 남은 횟수", monthLeft: "이번 달 남은 횟수",
+          exhausted: "무료 스캔 횟수를 모두 소모했습니다.", scanning: "냉장고를 확인하는 중...", focusing: "카메라 초점을 맞추고 있습니다.",
+          analyzingTitle: "AI 셰프가 요리를\n구상하고 있습니다", analyzingSub: "5개국 레시피 조합 중...", resultsTitle: "VORA의 추천 레시피",
+          ingredientsFound: "발견된 식재료", reScan: "다른 사진으로 다시 스캔", cookTime: "조리 시간", difficulty: "난이도",
+          steps: "AI 셰프의 조리 순서", tipTitle: "VORA Tip", tipDesc: "유료 멤버십 회원은 이 요리에 필요한 부족한 식재료를 원클릭으로 쇼핑몰 장바구니에 담을 수 있습니다.",
+          premiumTitle: "VORA Premium", premiumDesc: "요리의 한계를 허물고 무제한으로 세계를 맛보세요.", startPremium: "프리미엄 시작하기"
+        },
+        en: {
+          heroTitle: "VORA", heroDesc: "A 5-country culinary journey with a single photo", scanBtn: "Scan Your Fridge",
+          freeScans: "My Free Scans", unlimited: "Get Unlimited Scans", todayLeft: "Remaining Today", monthLeft: "Remaining This Month",
+          exhausted: "You have exhausted your free scans.", scanning: "Checking your fridge...", focusing: "Adjusting camera focus.",
+          analyzingTitle: "AI Chef is designing\nyour meals", analyzingSub: "Combining 5-country recipes...", resultsTitle: "VORA's Recipe Recommendations",
+          ingredientsFound: "Ingredients Found", reScan: "Scan Again", cookTime: "Time", difficulty: "Difficulty",
+          steps: "AI Chef's Steps", tipTitle: "VORA Tip", tipDesc: "Premium members can add missing ingredients directly to their shopping cart with one click.",
+          premiumTitle: "VORA Premium", premiumDesc: "Break culinary boundaries and taste the world with unlimited access.", startPremium: "Start Premium"
+        },
+        zh: {
+          heroTitle: "查看冰箱", heroDesc: "一张照片开启五国美食之旅", scanBtn: "扫描冰箱",
+          freeScans: "我的免费扫描次数", unlimited: "获取无限扫描", todayLeft: "今日剩余", monthLeft: "本月剩余",
+          exhausted: "您的免费扫描次数已用尽。", scanning: "正在检查冰箱...", focusing: "正在调整相机焦点。",
+          analyzingTitle: "AI主厨正在\n为您构思食谱", analyzingSub: "正在组合5国食谱...", resultsTitle: "VORA的推荐食谱",
+          ingredientsFound: "发现的食材", reScan: "重新扫描", cookTime: "烹饪时间", difficulty: "难度",
+          steps: "AI主厨的烹饪步骤", tipTitle: "VORA提示", tipDesc: "高级会员只需一键即可将缺少的食材添加到购物车。",
+          premiumTitle: "VORA Premium", premiumDesc: "打破烹饪界限，无限品尝世界美食。", startPremium: "开始使用 Premium"
+        },
+        ja: {
+          heroTitle: "冷蔵庫を", heroDesc: "写真1枚で旅する5カ国の美食", scanBtn: "スキャンする",
+          freeScans: "無料スキャン回数", unlimited: "無制限にスキャン", todayLeft: "本日の残り", monthLeft: "今月の残り",
+          exhausted: "無料スキャン回数を使い切りました。", scanning: "冷蔵庫を確認中...", focusing: "カメラの焦点を合わせています。",
+          analyzingTitle: "AIシェフがレシピを\n考案しています", analyzingSub: "5カ国のレシピを組み合わせ中...", resultsTitle: "VORAのおすすめレシピ",
+          ingredientsFound: "見つかった食材", reScan: "再スキャン", cookTime: "調理時間", difficulty: "難易度",
+          steps: "AIシェフの調理手順", tipTitle: "VORA Tip", tipDesc: "有料メンバーは、足りない食材をワンクリックでカートに追加できます。",
+          premiumTitle: "VORA Premium", premiumDesc: "料理の限界を超え、無制限に世界を味わいましょう。", startPremium: "プレミアムを始める"
+        },
+        vi: {
+          heroTitle: "Khám phá", heroDesc: "Hành trình ẩm thực 5 quốc gia qua một bức ảnh", scanBtn: "Quét tủ lạnh",
+          freeScans: "Lượt quét miễn phí", unlimited: "Quét không giới hạn", todayLeft: "Còn lại hôm nay", monthLeft: "Còn lại trong tháng",
+          exhausted: "Bạn đã hết lượt quét miễn phí.", scanning: "Đang kiểm tra tủ lạnh...", focusing: "Đang lấy nét camera.",
+          analyzingTitle: "Đầu bếp AI đang\nlên thực đơn", analyzingSub: "Đang kết hợp công thức 5 quốc gia...", resultsTitle: "Đề xuất của VORA",
+          ingredientsFound: "Nguyên liệu tìm thấy", reScan: "Quét lại", cookTime: "Thời gian", difficulty: "Độ khó",
+          steps: "Các bước của AI", tipTitle: "Mẹo VORA", tipDesc: "Thành viên Premium có thể thêm nguyên liệu còn thiếu vào giỏ hàng chỉ với một cú nhấp chuột.",
+          premiumTitle: "VORA Premium", premiumDesc: "Phá vỡ giới hạn ẩm thực và thưởng thức không giới hạn.", startPremium: "Bắt đầu Premium"
+        },
+        th: {
+          heroTitle: "สำรวจตู้เย็น", heroDesc: "การเดินทางด้านอาหาร 5 ประเทศด้วยรูปถ่ายเดียว", scanBtn: "สแกนตู้เย็นของคุณ",
+          freeScans: "สแกนฟรีของฉัน", unlimited: "สแกนไม่จำกัด", todayLeft: "เหลือวันนี้", monthLeft: "เหลือเดือนนี้",
+          exhausted: "คุณใช้สิทธิ์สแกนฟรีหมดแล้ว", scanning: "กำลังตรวจสอบตู้เย็น...", focusing: "กำลังปรับโฟกัสกล้อง...",
+          analyzingTitle: "เชฟ AI กำลัง\nออกแบบมื้ออาหาร", analyzingSub: "กำลังรวมสูตรอาหาร...", resultsTitle: "เมนูแนะนำจาก VORA",
+          ingredientsFound: "วัตถุดิบที่พบ", reScan: "สแกนอีกครั้ง", cookTime: "เวลาทำอาหาร", difficulty: "ระดับความยาก",
+          steps: "ขั้นตอนของเชฟ AI", tipTitle: "เคล็ดลับ VORA", tipDesc: "สมาชิกพรีเมียมสามารถเพิ่มส่วนผสมที่ขาดหายไปลงในรถเข็นได้ในคลิกเดียว",
+          premiumTitle: "VORA Premium", premiumDesc: "ทลายขีดจำกัดการทำอาหารและลิ้มรสโลกอย่างไร้ขีดจำกัด", startPremium: "เริ่มพรีเมียม"
+        }
+      };
+
+      const t = (key) => i18n[language][key] || key;
+
+      // 국가별 식재료 데이터
+      const ingredientsMap = {
+        ko: ['돼지고기', '김치', '양파', '두부', '파'],
+        en: ['Pork', 'Kimchi', 'Onion', 'Tofu', 'Green Onion'],
+        zh: ['猪肉', '泡菜', '洋葱', '豆腐', '大葱'],
+        ja: ['豚肉', 'キムチ', '玉ねぎ', '豆腐', 'ネギ'],
+        vi: ['Thịt heo', 'Kim chi', 'Hành tây', 'Đậu hũ', 'Hành lá'],
+        th: ['หมู', 'กิมจิ', 'หัวหอม', 'เต้าหู้', 'ต้นหอม']
+      };
+      const mockIngredients = ingredientsMap[language] || ingredientsMap['ko'];
+
+      // 레시피 데이터
+      const rawMockRecipes = [
+        {
+          id: 1, flag: '🇰🇷', isKorean: true, premiumOnly: false,
+          time: { ko: '20분', en: '20 min', zh: '20分钟', ja: '20分', vi: '20 phút', th: '20 นาที' },
+          difficulty: { ko: '쉬움', en: 'Easy', zh: '简单', ja: '簡単', vi: 'Dễ', th: 'ง่าย' },
+          country: { ko: '대한민국', en: 'Korea', zh: '韩国', ja: '韓国', vi: 'Hàn Quốc', th: 'เกาหลี' },
+          name: { 
+            ko: '돼지고기 김치 두부루치기', en: 'Pork Kimchi Tofu Stir-fry', zh: '猪肉泡菜炒豆腐', 
+            ja: '豚キムチ豆腐炒め', vi: 'Đậu hũ xào Kim chi Thịt heo', th: 'ผัดเต้าหู้กิมจิหมู' 
+          },
+          desc: { 
+            ko: '얼큰하고 달콤한 한국인의 소울푸드. 남은 두부와 김치를 활용하기 완벽합니다.', 
+            en: 'Spicy and sweet Korean soul food. Perfect for using up tofu and kimchi.',
+            zh: '香辣香甜的韩国灵魂美食。完美利用剩下的豆腐和泡菜。',
+            ja: '旨辛で甘みのある韓国のソウルフード。余った豆腐とキムチの活用に最適です。',
+            vi: 'Món ăn linh hồn của Hàn Quốc cay ngọt. Hoàn hảo để sử dụng đậu hũ và kim chi còn thừa.',
+            th: 'อาหารเกาหลีรสเผ็ดหวาน เหมาะสำหรับใช้เต้าหู้และกิมจิที่เหลืออย่างลงตัว'
+          },
+          steps: [
+            { 
+              text: { ko: '돼지고기(200g)를 노릇하게 볶다가 김치(150g)를 넣고 함께 볶습니다.', en: 'Stir-fry pork (200g) until golden, then add kimchi (150g) and fry together.', zh: '将猪肉(200g)炒至金黄，然后加入泡菜(150g)一起翻炒。', ja: '豚肉(200g)をこんがり炒め、キムチ(150g)を加えて一緒に炒めます。', vi: 'Xào thịt heo (200g) đến khi vàng, sau đó thêm kim chi (150g) vào xào cùng.', th: 'ผัดหมู (200 กรัม) จนเป็นสีเหลืองทอง จากนั้นใส่กิมจิ (150 กรัม) แล้วผัดให้เข้ากัน' },
+              img: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '양파(1/2개)와 파(1/2대)를 큼직하게 썰어 넣고 향을 냅니다.', en: 'Chop onion (1/2) and green onion (1/2) largely and add for flavor.', zh: '将洋葱(半个)和大葱(半根)切大块加入以增加香味。', ja: '玉ねぎ(1/2個)とネギ(1/2本)を大きめに切って加え、香りを立たせます。', vi: 'Cắt hành tây (1/2 củ) và hành lá (1/2 cây) thành miếng lớn rồi cho vào để tạo mùi thơm.', th: 'หั่นหัวหอม (1/2 หัว) และต้นหอม (1/2 ต้น) เป็นชิ้นใหญ่แล้วใส่ลงไปเพื่อเพิ่มกลิ่นหอม' },
+              img: 'https://images.unsplash.com/photo-1593504049359-74330189a345?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '두부(반 모)를 얹고 고추장 1큰술, 간장 1큰술, 물 100ml를 섞은 양념장과 함께 자작하게 졸여냅니다.', en: 'Place tofu (1/2 block) on top and simmer with a sauce mixed with gochujang 1 tbsp, soy sauce 1 tbsp, and water 100ml.', zh: '放上豆腐(半块)，加入混合了苦椒酱1大匙、酱油1大匙、水100ml的酱汁慢慢炖煮。', ja: '豆腐(半丁)をのせ、コチュジャン大さじ1、醤油大さじ1、水100mlを混ぜたタレで煮込みます。', vi: 'Đặt đậu hũ (1/2 miếng) lên trên và đun nhỏ lửa với nước sốt gồm gochujang 1 muỗng canh, nước tương 1 muỗng canh và nước 100ml.', th: 'วางเต้าหู้ (1/2 ก้อน) ไว้ด้านบนและเคี่ยวกับซอสที่ผสมโคชูจัง 1 ช้อนโต๊ะ, ซีอิ๊ว 1 ช้อนโต๊ะ, น้ำ 100 มล.' },
+              img: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            }
+          ]
+        },
+        {
+          id: 2, flag: '🇮🇹', isKorean: false, premiumOnly: false,
+          time: { ko: '40분', en: '40 min', zh: '40分钟', ja: '40分', vi: '40 phút', th: '40 นาที' },
+          difficulty: { ko: '보통', en: 'Medium', zh: '中等', ja: '普通', vi: 'Trung bình', th: 'ปานกลาง' },
+          country: { ko: '이탈리아', en: 'Italy', zh: '意大利', ja: 'イタリア', vi: 'Ý', th: 'อิตาลี' },
+          name: { 
+            ko: '포크 어니언 라구 파스타', en: 'Pork Onion Ragu Pasta', zh: '猪肉洋葱肉酱意面', 
+            ja: 'ポークオニオンラグーパスタ', vi: 'Mì Ý Ragu Hành tây Thịt heo', th: 'พาสต้ารากูหมูหัวหอม' 
+          },
+          desc: { 
+            ko: '돼지고기를 잘게 다져 양파와 함께 오래 끓여낸 깊은 맛의 라구 소스 파스타.', 
+            en: 'Deep-flavored ragu pasta made by simmering finely diced pork with onions.',
+            zh: '将猪肉切碎与洋葱慢慢熬煮出的浓郁肉酱意面。',
+            ja: '豚肉を細かく刻み、玉ねぎとじっくり煮込んだ深い味わいのラグーパスタ。',
+            vi: 'Mì Ý sốt ragu đậm đà làm từ thịt heo băm nhỏ ninh nhừ với hành tây.',
+            th: 'พาสต้ารากูรสเข้มข้นที่ทำจากการเคี่ยวหมูสับกับหัวหอมอย่างช้าๆ'
+          },
+          steps: [
+            { 
+              text: { ko: '양파(1개)를 잘게 다져 약한 불에서 오래 볶아 카라멜라이징 합니다.', en: 'Finely dice 1 onion and caramelize slowly over low heat.', zh: '将洋葱(1个)切碎末，在小火上慢慢炒至焦糖化。', ja: '玉ねぎ(1個)を細かく刻み、弱火でじっくり炒めてキャラメリゼします。', vi: 'Hành tây (1 củ) thái hạt lựu và xào nhỏ lửa cho đến khi chuyển màu caramel.', th: 'หั่นหัวหอม (1 หัว) ให้ละเอียดแล้วผัดไฟอ่อนๆ จนเป็นสีคาราเมล' },
+              img: 'https://images.unsplash.com/photo-1518133614603-515c0e073c1c?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '다진 돼지고기(200g)를 넣고 레드 와인 50ml와 토마토 소스 300ml를 부어 끓입니다.', en: 'Add minced pork (200g), pour red wine (50ml) and tomato sauce (300ml), and simmer.', zh: '加入碎猪肉(200g)，倒入红酒(50ml)和番茄酱(300ml)熬煮。', ja: '豚ひき肉(200g)を加え、赤ワイン(50ml)とトマトソース(300ml)を注いで煮込みます。', vi: 'Thêm thịt heo băm (200g), đổ rượu vang đỏ (50ml) và sốt cà chua (300ml) vào đun sôi.', th: 'ใส่หมูสับ (200 กรัม) เทไวน์แดง (50 มล.) และซอสมะเขือเทศ (300 มล.) ลงไปเคี่ยว' },
+              img: 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '알단테로 삶은 파스타 면(1인분)을 소스와 함께 버무립니다.', en: 'Toss 1 serving of al dente pasta with the sauce.', zh: '将煮至弹牙的意大利面(1人份)与酱汁拌匀。', ja: 'アルデンテに茹でたパスタ(1人前)をソースと絡めます。', vi: 'Trộn mì Ý luộc vừa chín tới (1 phần) với nước sốt.', th: 'คลุกเคล้าพาสต้า (1 ที่) ที่ต้มสุกกำลังดีกับซอส' },
+              img: 'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            }
+          ]
+        },
+        {
+          id: 3, flag: '🇨🇳', isKorean: false, premiumOnly: false,
+          time: { ko: '15분', en: '15 min', zh: '15分钟', ja: '15分', vi: '15 phút', th: '15 นาที' },
+          difficulty: { ko: '보통', en: 'Medium', zh: '中等', ja: '普通', vi: 'Trung bình', th: 'ปานกลาง' },
+          country: { ko: '중국', en: 'China', zh: '中国', ja: '中国', vi: 'Trung Quốc', th: 'จีน' },
+          name: { 
+            ko: '사천식 마파두부', en: 'Sichuan Mapo Tofu', zh: '四川麻婆豆腐', 
+            ja: '四川風麻婆豆腐', vi: 'Đậu hũ Tứ Xuyên', th: 'เต้าหู้หม่าล่า' 
+          },
+          desc: { 
+            ko: '돼지고기와 파기름, 두반장으로 맛을 낸 매콤한 중국 요리.', 
+            en: 'Spicy Chinese dish made with pork, green onion oil, and broad bean paste.',
+            zh: '用猪肉、葱油和豆瓣酱调味的香辣中国菜。',
+            ja: '豚肉とネギ油、豆板醤で味付けした旨辛中華料理。',
+            vi: 'Món ăn Trung Quốc cay nồng với thịt heo, dầu hành và tương đậu.',
+            th: 'อาหารจีนรสเผ็ดที่ทำจากหมู น้ำมันต้นหอม และซอสเต้าเจี้ยว'
+          },
+          steps: [
+            { 
+              text: { ko: '송송 썬 파(1대)와 다진 돼지고기(150g)를 먼저 볶아 파기름을 냅니다.', en: 'Stir-fry chopped green onion (1) and minced pork (150g) first to make green onion oil.', zh: '先炒葱花(1根)和碎猪肉(150g)，熬出葱油。', ja: '刻みネギ(1本)と豚ひき肉(150g)を先に炒め、ネギ油を作ります。', vi: 'Xào hành lá thái nhỏ (1 cây) và thịt heo băm (150g) trước để tạo dầu hành.', th: 'ผัดต้นหอมสับ (1 ต้น) และหมูสับ (150 กรัม) ก่อนเพื่อทำน้ำมันต้นหอม' },
+              img: 'https://images.unsplash.com/photo-1574484284002-956550a6c007?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '두반장 1.5큰술과 고춧가루 1큰술을 넣고 볶다가 물 200ml를 붓습니다.', en: 'Add broad bean paste 1.5 tbsp and chili powder 1 tbsp, stir-fry, and pour water 200ml.', zh: '加入豆瓣酱1.5大匙和辣椒粉1大匙翻炒后，加入200ml水。', ja: '豆板醤 大さじ1.5と粉唐辛子 大さじ1を加えて炒め、水200mlを注ぎます。', vi: 'Thêm tương đậu 1.5 muỗng canh và ớt bột 1 muỗng canh vào xào rồi đổ nước 200ml.', th: 'ใส่ซอสเต้าเจี้ยว 1.5 ช้อนโต๊ะ และพริกป่น 1 ช้อนโต๊ะ ลงไปผัดแล้วเติมน้ำ 200 มล.' },
+              img: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '두부(1모)를 넣고 끓인 뒤 전분물(전분 1큰술+물 2큰술)로 농도를 맞춥니다.', en: 'Add tofu (1 block), boil, and thicken with starch water (starch 1 tbsp + water 2 tbsp).', zh: '放入豆腐(1块)煮开后，用水淀粉(淀粉1大匙+水2大匙)勾芡。', ja: '豆腐(1丁)を入れて煮込み、水溶き片栗粉(片栗粉大さじ1+水大さじ2)でとろみをつけます。', vi: 'Cho đậu hũ (1 miếng) vào đun sôi, sau đó làm đặc bằng nước bột năng (bột 1 muỗng+nước 2 muỗng).', th: 'ใส่เต้าหู้ (1 ก้อน) ลงไปต้ม จากนั้นทำให้ข้นด้วยน้ำแป้ง (แป้ง 1 ช้อนโต๊ะ + น้ำ 2 ช้อนโต๊ะ)' },
+              img: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            }
+          ]
+        },
+        {
+          id: 4, flag: '🇯🇵', isKorean: false, premiumOnly: false,
+          time: { ko: '20분', en: '20 min', zh: '20分钟', ja: '20分', vi: '20 phút', th: '20 นาที' },
+          difficulty: { ko: '쉬움', en: 'Easy', zh: '简单', ja: '簡単', vi: 'Dễ', th: 'ง่าย' },
+          country: { ko: '일본', en: 'Japan', zh: '日本', ja: '日本', vi: 'Nhật Bản', th: 'ญี่ปุ่น' },
+          name: { 
+            ko: '단짠 부타동 (돼지고기 덮밥)', en: 'Sweet & Savory Butadon', zh: '甜咸猪肉盖饭', 
+            ja: '甘辛豚丼', vi: 'Cơm thịt heo ngọt mặn', th: 'ข้าวหน้าหมูสไตล์ญี่ปุ่น' 
+          },
+          desc: { 
+            ko: '간장과 양파의 단맛이 어우러진 부드러운 일본식 덮밥.', 
+            en: 'A soft Japanese rice bowl blending the sweetness of soy sauce and onions.',
+            zh: '融合了酱油和洋葱甜味的日式盖饭。',
+            ja: '醤油と玉ねぎの甘みが調和した柔らかい豚丼。',
+            vi: 'Cơm kiểu Nhật mềm mại kết hợp vị ngọt của nước tương và hành tây.',
+            th: 'ข้าวหน้าสไตล์ญี่ปุ่นที่ผสมผสานความหวานของซีอิ๊วและหัวหอม'
+          },
+          steps: [
+            { 
+              text: { ko: '간장 2큰술, 설탕 1큰술, 물 100ml를 섞어 덮밥 소스를 만듭니다.', en: 'Mix soy sauce 2 tbsp, sugar 1 tbsp, and water 100ml to make the donburi sauce.', zh: '将酱油2大匙、糖1大匙和水100ml混合，制作盖饭酱汁。', ja: '醤油 大さじ2、砂糖 大さじ1、水 100mlを混ぜて丼のタレを作ります。', vi: 'Trộn nước tương 2 muỗng canh, đường 1 muỗng canh và nước 100ml để làm nước sốt cơm.', th: 'ผสมซีอิ๊ว 2 ช้อนโต๊ะ น้ำตาล 1 ช้อนโต๊ะ และน้ำ 100 มล. เพื่อทำซอสราดข้าว' },
+              img: 'https://images.unsplash.com/photo-1472289065668-ce650ce44b69?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '돼지고기(200g)와 양파(1/2개)를 볶다가 소스를 넣고 졸입니다.', en: 'Stir-fry pork (200g) and onion (1/2), then add the sauce and simmer.', zh: '炒猪肉(200g)和洋葱(1/2个)，然后加入酱汁收汁。', ja: '豚肉(200g)と玉ねぎ(1/2個)を炒め、タレを加えて煮詰めます。', vi: 'Xào thịt heo (200g) và hành tây (1/2 củ), sau đó thêm nước sốt và đun nhỏ lửa.', th: 'ผัดหมู (200 กรัม) และหัวหอม (1/2 หัว) จากนั้นใส่ซอสแล้วเคี่ยว' },
+              img: 'https://images.unsplash.com/photo-1603048297172-c92544798d5e?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '밥(1공기) 위에 얹고 파를 송송 썰어 올립니다.', en: 'Serve over rice (1 bowl) and top with chopped green onions.', zh: '盛在米饭(1碗)上，撒上葱花。', ja: 'ご飯(1杯)の上にのせ、刻みネギをトッピングします。', vi: 'Đặt lên cơm (1 bát) và rắc hành lá thái nhỏ lên trên.', th: 'วางบนข้าว (1 ถ้วย) และโรยด้วยต้นหอมสับ' },
+              img: 'https://images.unsplash.com/photo-1580476262798-bddd9f4b7369?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            }
+          ]
+        },
+        {
+          id: 5, flag: '🇻🇳', isKorean: false, premiumOnly: true,
+          time: { ko: '25분', en: '25 min', zh: '25分钟', ja: '25分', vi: '25 phút', th: '25 นาที' },
+          difficulty: { ko: '쉬움', en: 'Easy', zh: '简单', ja: '簡単', vi: 'Dễ', th: 'ง่าย' },
+          country: { ko: '베트남', en: 'Vietnam', zh: '越南', ja: 'ベトナム', vi: 'Việt Nam', th: 'เวียดนาม' },
+          name: { 
+            ko: '베트남식 돼지고기 볶음', en: 'Vietnamese Pork Stir-fry', zh: '越式猪肉炒洋葱', 
+            ja: 'ベトナム風豚肉炒め', vi: 'Thịt heo xào kiểu Việt', th: 'หมูผัดสไตล์เวียดนาม' 
+          },
+          desc: { 
+            ko: '피시 소스의 감칠맛과 양파의 달콤함이 매력적인 이국적인 요리.', 
+            en: 'An exotic dish featuring the umami of fish sauce and sweet onions.',
+            zh: '具有鱼露鲜味和洋葱甜味的异国风味佳肴。',
+            ja: 'ナンプラーの旨味と玉ねぎの甘みが魅力的な異国情緒あふれる料理。',
+            vi: 'Món ăn mang hương vị nước mắm và vị ngọt của hành tây.',
+            th: 'อาหารแปลกใหม่ที่มีรสอูมามิของน้ำปลาและหัวหอมหวาน'
+          },
+          steps: [
+            { 
+              text: { ko: '돼지고기(200g)를 피시 소스 1.5큰술, 설탕 1큰술, 다진 마늘 1작은술에 재워둡니다.', en: 'Marinate pork (200g) in fish sauce 1.5 tbsp, sugar 1 tbsp, and minced garlic 1 tsp.', zh: '将猪肉(200g)用鱼露1.5大匙、糖1大匙和蒜末1小匙腌制。', ja: '豚肉(200g)をナンプラー 大さじ1.5、砂糖 大さじ1、おろしニンニク 小さじ1に漬け込みます。', vi: 'Ướp thịt heo (200g) với nước mắm 1.5 muỗng canh, đường 1 muỗng canh và tỏi băm 1 muỗng cà phê.', th: 'หมักหมู (200 กรัม) ในน้ำปลา 1.5 ช้อนโต๊ะ, น้ำตาล 1 ช้อนโต๊ะ และกระเทียมสับ 1 ช้อนชา' },
+              img: 'https://images.unsplash.com/photo-1606850715892-d81b83d735cd?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '강한 불에서 양념된 돼지고기를 노릇하게 볶습니다.', en: 'Stir-fry the marinated pork over high heat until golden.', zh: '用大火将腌制好的猪肉炒至金黄色。', ja: '強火で味付けした豚肉をこんがりと炒めます。', vi: 'Xào thịt heo đã ướp trên lửa lớn cho đến khi vàng.', th: 'ผัดหมูที่หมักไว้ด้วยไฟแรงจนเหลืองทอง' },
+              img: 'https://images.unsplash.com/photo-1544025162808-41af427a14e9?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            },
+            { 
+              text: { ko: '큼직하게 썬 양파(1/2개)를 넣고 숨이 죽을 때까지 빠르게 볶아냅니다.', en: 'Add largely sliced onion (1/2) and stir-fry quickly until softened.', zh: '加入大块洋葱(1/2个)，快速翻炒至变软。', ja: '大きく切った玉ねぎ(1/2個)を加え、しんなりするまで素早く炒めます。', vi: 'Thêm hành tây cắt lát lớn (1/2 củ) và xào nhanh cho đến khi mềm.', th: 'ใส่หัวหอมชิ้นใหญ่ (1/2 หัว) แล้วผัดอย่างรวดเร็วจนสุกนุ่ม' },
+              img: 'https://images.unsplash.com/photo-1509358271058-acd22cc93898?auto=format&fit=crop&w=400&q=80', imgAlt: ''
+            }
+          ]
+        }
+      ];
+
+      // 현재 선택된 언어에 맞춰 렌더링용 배열 생성
+      const mockRecipes = rawMockRecipes.map(r => ({
+        ...r,
+        time: r.time[language],
+        difficulty: r.difficulty[language],
+        country: r.country[language],
+        name: r.name[language],
+        desc: r.desc[language],
+        steps: r.steps.map(s => ({ ...s, text: s.text[language] }))
+      }));
+
+      const activeRecipe = mockRecipes.find(r => r.id === selectedRecipeId);
+
+      // 스캔 시작 핸들러
+      const handleScanClick = () => {
+        if (!isPremium) {
+          if (scansToday >= MAX_DAILY_SCANS || scansThisMonth >= MAX_MONTHLY_SCANS) {
+            setView('paywall');
+            return;
+          }
+        }
+        setView('scanning');
+        
+        setTimeout(() => {
+          setView('analyzing');
+          setTimeout(() => {
+            if (!isPremium) {
+              setScansToday(prev => prev + 1);
+              setScansThisMonth(prev => prev + 1);
+            }
+            setView('results');
+          }, 2500);
+        }, 1500);
+      };
+
+      const handleRecipeClick = (recipe) => {
+        if (recipe.premiumOnly && !isPremium) {
+          setView('paywall');
+          return;
+        }
+        setSelectedRecipeId(recipe.id);
+        setView('recipe_detail');
+      };
+
+      const resetStats = () => {
+        setScansToday(0);
+        setScansThisMonth(0);
+        setIsPremium(false);
+        setView('home');
+      };
+
+      // --- 렌더링 영역 ---
+
+      const renderHeader = () => (
+        <header className="flex justify-between items-center p-4 border-b border-gray-800 bg-black/90 backdrop-blur-md text-white sticky top-0 z-30">
+          <div className="flex items-center gap-2 cursor-pointer" onClick={() => { setView('home'); setSelectedRecipeId(null); }}>
+            <div className="w-8 h-8 rounded bg-gradient-to-tr from-amber-400 to-amber-600 flex items-center justify-center font-bold text-black text-xl shadow-[0_0_10px_rgba(245,158,11,0.5)]">V</div>
+            <span className="text-xl font-bold tracking-widest text-amber-50">VORA</span>
+          </div>
+          
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <button 
+                onClick={() => setShowLangMenu(!showLangMenu)} 
+                className="flex items-center gap-1 text-sm bg-gray-800/80 hover:bg-gray-700 px-3 py-1.5 rounded-full border border-gray-700 transition"
+              >
+                <i className="fas fa-globe text-amber-500" style={{fontSize: '14px'}}></i>
+                <span className="uppercase font-medium">{language}</span>
+                <i className="fas fa-chevron-down text-gray-400" style={{fontSize: '14px'}}></i>
+              </button>
+              
+              {showLangMenu && (
+                <div className="absolute right-0 mt-2 w-32 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl overflow-hidden z-50">
+                  {[
+                    { code: 'ko', label: '한국어' },
+                    { code: 'en', label: 'English' },
+                    { code: 'zh', label: '中文' },
+                    { code: 'ja', label: '日本語' },
+                    { code: 'vi', label: 'Tiếng Việt' },
+                    { code: 'th', label: 'ภาษาไทย' }
+                  ].map((lang) => (
+                    <button 
+                      key={lang.code}
+                      onClick={() => { setLanguage(lang.code); setShowLangMenu(false); }}
+                      className={`w-full text-left px-4 py-2.5 text-sm hover:bg-gray-800 transition ${language === lang.code ? 'text-amber-500 font-bold bg-gray-800/50' : 'text-gray-300'}`}
+                    >
+                      {lang.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {!isPremium ? (
+              <button onClick={() => setView('paywall')} className="flex items-center gap-1 text-xs font-semibold bg-gray-800/80 px-3 py-1.5 rounded-full text-amber-400 hover:bg-gray-700 border border-gray-700 transition">
+                <i className="fas fa-crown" style={{fontSize: '14px'}}></i> PRO
+              </button>
+            ) : (
+              <span className="flex items-center gap-1 text-xs font-semibold text-amber-400 bg-amber-500/10 px-3 py-1.5 rounded-full border border-amber-500/30">
+                <i className="fas fa-crown" style={{fontSize: '14px'}}></i> VIP
+              </span>
+            )}
+          </div>
+        </header>
+      );
+
+      const renderHome = () => {
+        const dailyLeft = Math.max(0, MAX_DAILY_SCANS - scansToday);
+        const monthlyLeft = Math.max(0, MAX_MONTHLY_SCANS - scansThisMonth);
+        const canScan = isPremium || (dailyLeft > 0 && monthlyLeft > 0);
+
+        return (
+          <div className="flex flex-col items-center justify-center flex-1 p-6 bg-black/70 backdrop-blur-sm text-white min-h-[calc(100vh-64px)] relative">
+            <div className="text-center mb-10 z-10">
+              <h1 className="text-3xl font-light mb-3 tracking-wide">{t('heroTitle')} <span className="font-bold text-amber-500">VORA</span></h1>
+              <p className="text-gray-300 font-light">{t('heroDesc')}</p>
+            </div>
+
+            <div className="relative group cursor-pointer z-10" onClick={handleScanClick}>
+              <div className="absolute inset-0 bg-amber-500 rounded-full blur-2xl opacity-30 group-hover:opacity-60 transition duration-500"></div>
+              <div className="relative bg-gray-900/90 backdrop-blur-md border border-amber-500/50 hover:border-amber-400 w-52 h-52 rounded-full flex flex-col items-center justify-center shadow-[0_0_40px_rgba(0,0,0,0.8)] transition transform group-hover:scale-105">
+                <i className="fas fa-camera text-amber-400 mb-3 drop-shadow-md" style={{fontSize: '52px'}}></i>
+                <span className="font-bold text-lg tracking-wide text-amber-50">{t('scanBtn')}</span>
+              </div>
+            </div>
+
+            {!isPremium && (
+              <div className="mt-12 w-full max-w-sm bg-gray-900/80 backdrop-blur-md rounded-2xl p-5 border border-gray-700 shadow-2xl z-10">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-sm text-gray-300 flex items-center gap-1 font-medium"><i className="fas fa-info-circle" style={{fontSize: '14px'}}></i> {t('freeScans')}</span>
+                  <button onClick={() => setView('paywall')} className="text-xs text-amber-400 hover:text-amber-300 hover:underline">{t('unlimited')}</button>
+                </div>
+                
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5 font-medium">
+                      <span className="text-gray-400">{t('todayLeft')}</span>
+                      <span className={`${dailyLeft === 0 ? 'text-red-400' : 'text-amber-500'}`}>{dailyLeft} / {MAX_DAILY_SCANS}</span>
+                    </div>
+                    <div className="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
+                      <div className="bg-gradient-to-r from-amber-600 to-amber-400 h-1.5 rounded-full transition-all" style={{ width: `${(scansToday / MAX_DAILY_SCANS) * 100}%` }}></div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5 font-medium">
+                      <span className="text-gray-400">{t('monthLeft')}</span>
+                      <span className={`${monthlyLeft === 0 ? 'text-red-400' : 'text-amber-500'}`}>{monthlyLeft} / {MAX_MONTHLY_SCANS}</span>
+                    </div>
+                    <div className="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
+                      <div className="bg-gradient-to-r from-amber-600 to-amber-400 h-1.5 rounded-full transition-all" style={{ width: `${(scansThisMonth / MAX_MONTHLY_SCANS) * 100}%` }}></div>
+                    </div>
+                  </div>
+                </div>
+
+                {(!canScan) && (
+                  <div className="mt-5 text-xs text-center text-red-200 bg-red-900/50 py-2.5 rounded-lg border border-red-800/50">
+                    {t('exhausted')}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button onClick={resetStats} className="mt-8 text-xs text-gray-500 flex items-center gap-1 hover:text-gray-300 z-10 transition">
+              <i className="fas fa-sync-alt" style={{fontSize: '12px'}}></i> Test Reset
+            </button>
+          </div>
+        );
+      };
+
+      const renderScanning = () => (
+        <div className="flex flex-col items-center justify-center flex-1 p-6 bg-black/80 backdrop-blur-md text-white min-h-[calc(100vh-64px)] z-10 relative">
+          <div className="relative w-64 h-64 border-2 border-dashed border-gray-500 rounded-3xl flex items-center justify-center overflow-hidden bg-gray-900/50">
+            <div className="absolute inset-0 bg-amber-500/5 animate-pulse"></div>
+            <div className="absolute top-0 w-full h-1 bg-amber-500 shadow-[0_0_20px_rgba(245,158,11,1)] animate-[scan_1.5s_ease-in-out_infinite]"></div>
+            <i className="far fa-image text-gray-600" style={{fontSize: '48px'}}></i>
+          </div>
+          <h2 className="mt-8 text-xl font-semibold">{t('scanning')}</h2>
+          <p className="text-gray-400 mt-2 text-sm">{t('focusing')}</p>
+        </div>
+      );
+
+      const renderAnalyzing = () => (
+        <div className="flex flex-col items-center justify-center flex-1 p-6 bg-black/80 backdrop-blur-md text-white min-h-[calc(100vh-64px)] z-10 relative">
+          <div className="relative flex items-center justify-center mb-8">
+            <div className="absolute w-32 h-32 border-t-4 border-amber-500 border-solid rounded-full animate-spin"></div>
+            <i className="fas fa-globe text-amber-500" style={{fontSize: '40px'}}></i>
+          </div>
+          <h2 className="text-2xl font-bold text-center leading-relaxed whitespace-pre-line">{t('analyzingTitle')}</h2>
+          <div className="mt-8 flex flex-wrap gap-2 justify-center max-w-sm">
+            {mockIngredients.map((ing, i) => (
+              <span key={i} className="px-4 py-1.5 bg-gray-800/80 backdrop-blur text-sm rounded-full border border-gray-700 text-amber-50 animate-pulse shadow-lg" style={{animationDelay: `${i * 0.2}s`}}>
+                {ing} ✓
+              </span>
+            ))}
+          </div>
+          <p className="text-amber-500 mt-10 text-sm font-medium animate-pulse">{t('analyzingSub')}</p>
+        </div>
+      );
+
+      const renderResults = () => (
+        <div className="flex flex-col p-5 bg-black/80 backdrop-blur-sm text-white min-h-[calc(100vh-64px)] pb-20 z-10 relative">
+          <div className="mb-6 pt-2">
+            <h2 className="text-2xl font-bold mb-2">{t('resultsTitle')}</h2>
+            <p className="text-gray-300 text-sm bg-gray-900/80 p-3 rounded-lg border border-gray-800 inline-block shadow-inner">
+              <span className="text-amber-500 font-semibold">{t('ingredientsFound')}:</span> {mockIngredients.join(', ')}
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {mockRecipes.map((recipe) => (
+              <div 
+                key={recipe.id} 
+                onClick={() => handleRecipeClick(recipe)}
+                className={`relative bg-gray-900/90 backdrop-blur border ${recipe.isKorean ? 'border-amber-500/60 shadow-[0_0_20px_rgba(245,158,11,0.15)]' : 'border-gray-700'} rounded-2xl p-5 cursor-pointer hover:bg-gray-800 transition overflow-hidden group`}
+              >
+                {recipe.isKorean && (
+                  <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-600 to-amber-400 text-black text-[10px] font-bold px-4 py-1.5 rounded-bl-xl shadow-md">
+                    MUST HAVE
+                  </div>
+                )}
+                <div className="flex justify-between items-start mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-3xl drop-shadow-md">{recipe.flag}</span>
+                    <span className="text-xs text-gray-300 font-semibold tracking-wide uppercase">{recipe.country}</span>
+                  </div>
+                  <div className="flex gap-2 text-xs font-medium text-gray-300">
+                    <span className="bg-black/50 border border-gray-700 px-2.5 py-1 rounded-md">{recipe.time}</span>
+                    <span className="bg-black/50 border border-gray-700 px-2.5 py-1 rounded-md">{recipe.difficulty}</span>
+                  </div>
+                </div>
+                
+                <h3 className="text-lg font-bold mb-1.5 flex items-center gap-2 group-hover:text-amber-400 transition-colors">
+                  {recipe.name}
+                  {recipe.premiumOnly && !isPremium && <i className="fas fa-lock text-amber-500" style={{fontSize: '14px'}}></i>}
+                </h3>
+                <p className="text-sm text-gray-400 line-clamp-2 leading-relaxed">{recipe.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <button 
+            onClick={() => setView('home')}
+            className="mt-8 w-full py-4 bg-gray-800/80 backdrop-blur rounded-xl font-bold hover:bg-gray-700 border border-gray-700 transition shadow-lg"
+          >
+            {t('reScan')}
+          </button>
+        </div>
+      );
+
+      const renderRecipeDetail = () => {
+        if (!activeRecipe) return null;
+        return (
+          <div className="flex flex-col bg-black/90 backdrop-blur-lg text-white min-h-[calc(100vh-64px)] z-20 relative">
+            <div className="h-56 bg-gray-900 relative border-b border-gray-800">
+               <img src={activeRecipe.steps[0].img} alt="cover" className="absolute inset-0 w-full h-full object-cover opacity-40" />
+               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent"></div>
+               
+               <button onClick={() => setView('results')} className="absolute top-4 left-4 p-2 bg-black/60 rounded-full backdrop-blur-md hover:bg-black transition border border-gray-700">
+                 <i className="fas fa-times text-white" style={{fontSize: '20px'}}></i>
+               </button>
+               
+               <div className="absolute bottom-5 left-5 right-5">
+                 <div className="flex items-center gap-2 mb-2 drop-shadow-lg">
+                    <span className="text-3xl">{activeRecipe.flag}</span>
+                    <span className="text-sm font-bold text-amber-400 uppercase tracking-wider">{activeRecipe.country}</span>
+                 </div>
+                 <h2 className="text-3xl font-bold leading-tight drop-shadow-md">{activeRecipe.name}</h2>
+               </div>
+            </div>
+
+            <div className="p-5 flex-1 pb-24">
+              <div className="flex gap-4 mb-8 text-sm">
+                <div className="flex-1 bg-gray-900/80 backdrop-blur p-4 rounded-2xl border border-gray-800 text-center shadow-inner">
+                  <span className="block text-gray-400 mb-1 text-xs uppercase tracking-wider">{t('cookTime')}</span>
+                  <span className="font-bold text-lg">{activeRecipe.time}</span>
+                </div>
+                <div className="flex-1 bg-gray-900/80 backdrop-blur p-4 rounded-2xl border border-gray-800 text-center shadow-inner">
+                  <span className="block text-gray-400 mb-1 text-xs uppercase tracking-wider">{t('difficulty')}</span>
+                  <span className="font-bold text-lg">{activeRecipe.difficulty}</span>
+                </div>
+              </div>
+
+              <h3 className="text-xl font-bold mb-5 flex items-center gap-2 border-b border-gray-800 pb-3">
+                <i className="fas fa-utensils text-amber-500" style={{fontSize: '20px'}}></i> {t('steps')}
+              </h3>
+              
+              <div className="space-y-6">
+                {activeRecipe.steps.map((step, idx) => (
+                  <div key={idx} className="bg-gray-900/60 backdrop-blur-sm p-4 rounded-2xl border border-gray-800 shadow-lg">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="flex items-center justify-center w-7 h-7 rounded-full bg-amber-500 text-black text-sm font-bold shadow-md shrink-0">
+                        {idx + 1}
+                      </div>
+                      <p className="text-sm font-medium text-gray-200 leading-relaxed">{step.text}</p>
+                    </div>
+                    
+                    <div className="relative w-full h-40 mt-3 rounded-xl overflow-hidden border border-gray-700 bg-gray-800 flex items-center justify-center">
+                      <img 
+                        src={step.img} 
+                        alt={step.imgAlt} 
+                        onError={(e) => { 
+                          e.target.onerror = null; 
+                          e.target.src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=80'; 
+                        }}
+                        className="w-full h-full object-cover opacity-90 hover:opacity-100 transition duration-300"
+                      />
+                      <div className="absolute inset-0 ring-1 ring-inset ring-black/10 rounded-xl pointer-events-none"></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              <div className="mt-10 p-5 bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/30 rounded-2xl shadow-lg relative overflow-hidden">
+                 <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
+                 <h4 className="font-bold text-amber-400 mb-2 flex items-center gap-2"><i className="fas fa-star" style={{fontSize: '18px'}}></i> {t('tipTitle')}</h4>
+                 <p className="text-sm text-gray-300 leading-relaxed">{t('tipDesc')}</p>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const renderPaywall = () => (
+        <div className="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-4 backdrop-blur-xl overflow-y-auto">
+          <div className="bg-gray-900/90 border border-gray-700 w-full max-w-md rounded-[2rem] p-8 relative shadow-[0_0_50px_rgba(0,0,0,1)]">
+            <button onClick={() => setView('home')} className="absolute top-5 right-5 text-gray-500 hover:text-white bg-black/50 p-1.5 rounded-full transition">
+              <i className="fas fa-times" style={{fontSize: '20px'}}></i>
+            </button>
+            
+            <div className="text-center mt-2 mb-8">
+              <div className="w-20 h-20 bg-gradient-to-tr from-amber-400 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-5 shadow-[0_0_40px_rgba(245,158,11,0.4)]">
+                <i className="fas fa-crown text-black" style={{fontSize: '36px'}}></i>
+              </div>
+              <h2 className="text-3xl font-bold text-white mb-3">{t('premiumTitle')}</h2>
+              <p className="text-gray-400 text-sm">{t('premiumDesc')}</p>
+            </div>
+
+            <div className="space-y-5 mb-10 bg-black/40 p-5 rounded-2xl border border-gray-800">
+              <div className="flex items-start gap-3">
+                <i className="fas fa-check-circle text-amber-500 shrink-0 mt-0.5 drop-shadow" style={{fontSize: '22px'}}></i>
+                <div>
+                  <p className="text-white font-semibold">무제한 냉장고 스캔</p>
+                  <p className="text-gray-500 text-xs mt-1">일 3회 / 월 10회 제한 완벽 해제</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <i className="fas fa-check-circle text-amber-500 shrink-0 mt-0.5 drop-shadow" style={{fontSize: '22px'}}></i>
+                <div>
+                  <p className="text-white font-semibold">프리미엄 퓨전 레시피</p>
+                  <p className="text-gray-500 text-xs mt-1">미슐랭 스타일의 스페셜 레시피 제공</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <i className="fas fa-check-circle text-amber-500 shrink-0 mt-0.5 drop-shadow" style={{fontSize: '22px'}}></i>
+                <div>
+                  <p className="text-white font-semibold">영양 분석 및 맞춤 필터</p>
+                  <p className="text-gray-500 text-xs mt-1">다이어트, 비건 등 개인화된 식단 추천</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-black border-2 border-amber-500/70 rounded-2xl p-5 mb-8 relative overflow-hidden shadow-[0_0_20px_rgba(245,158,11,0.1)]">
+              <div className="absolute top-0 right-0 bg-amber-500 text-black text-[10px] font-bold px-3 py-1 rounded-bl-xl">
+                BEST CHOICE
+              </div>
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="text-white font-bold text-xl">월간 구독</p>
+                  <p className="text-gray-400 text-xs mt-1">언제든지 해지 가능</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-3xl font-bold text-amber-500">$4.99<span className="text-sm text-gray-500 font-normal">/mo</span></p>
+                </div>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => {
+                setIsPremium(true);
+                setView('home');
+              }}
+              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 text-black font-bold text-lg py-4 rounded-2xl hover:from-amber-400 hover:to-amber-500 transition shadow-[0_10px_20px_rgba(245,158,11,0.3)] transform hover:-translate-y-1"
+            >
+              {t('startPremium')}
+            </button>
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="max-w-md mx-auto min-h-screen bg-black shadow-2xl overflow-hidden font-sans relative bg-[url('https://images.unsplash.com/photo-1584473457406-6240486418e9?auto=format&fit=crop&w=1080&q=80')] bg-cover bg-center bg-fixed">
+          <div className="absolute inset-0 bg-black/60 pointer-events-none z-0"></div>
+          
+          {renderHeader()}
+          
+          <main className="relative z-10">
+            {view === 'home' && renderHome()}
+            {view === 'scanning' && renderScanning()}
+            {view === 'analyzing' && renderAnalyzing()}
+            {view === 'results' && renderResults()}
+            {view === 'recipe_detail' && renderRecipeDetail()}
+          </main>
+
+          {view === 'paywall' && renderPaywall()}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
